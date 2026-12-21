@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Nuco1231231321/cleanvideotext-mcp",
+  "title": "CleanVideoText MCP",
+  "description": "Free local soft/hardsub detection, 0-1000 coordinate grid frame extraction, and fast cloud AI video text, subtitle, logo, and moving-watermark removal.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/Nuco1231231321/cleanvideotext-mcp",
+    "source": "github"
+  },
+  "websiteUrl": "https://cleanvideotext.com/mcp",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "cleanvideotext-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "CLEANVIDEOTEXT_API_KEY",
+          "description": "Bearer API key (cvt_live_...) created at https://cleanvideotext.com/history (optional for free local inspect_video, extract_grid_frames, and offline estimate_cost).",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "CLEANVIDEOTEXT_API_URL",
+          "description": "Optional API base URL override (defaults to https://cleanvideotext.com).",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,37 +1,53 @@
 # cleanvideotext-mcp
 
-Official zero-dependency **Model Context Protocol (MCP)** server for [CleanVideoText](https://cleanvideotext.com/mcp) — built for **Claude Code**, **Cursor**, **Windsurf**, and autonomous video workflows.
+[![CI](https://github.com/Nuco1231231321/cleanvideotext-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Nuco1231231321/cleanvideotext-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/Nuco1231231321/cleanvideotext-mcp/blob/main/LICENSE)
+[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org/)
+
+Official zero-dependency **Model Context Protocol (MCP)** server for [CleanVideoText](https://cleanvideotext.com/mcp) — built for **Claude Code**, **Claude Desktop**, **Cursor**, **Windsurf**, **VS Code**, and autonomous video workflows.
 
 ## Why cleanvideotext-mcp?
 
-- **Free local soft/hardsub pre-check (`inspect_video`)**: detects soft subtitle streams via local `ffprobe` and returns a zero-loss `ffmpeg` command so you spend **$0** when AI isn't needed.
-- **Free 0–1000 coordinate grid frame extraction (`extract_grid_frames`)**: overlays a 10×10 grid directly onto extracted keyframes so multimodal agents read exact `[x1, y1, x2, y2]` box coordinates instead of guessing.
-- **Fast, affordable cloud cleanup (`clean_video`)**: Dec 2026 median **~85 seconds** for ≤30s clips, **up to 300s / 500 MB** per run, up to **1080p** MP4 with original audio, from **$0.023/sec** one-time packs (down to **$0.0037/sec** on plans).
-- **Moving-target tracking (`auto_tracking`)**: follow jumping TikTok/AI watermarks or moving objects from any anchor frame (`timeMaskMs`, 2 credits/sec).
-- **Zero-risk billing**: failed jobs automatically charge 0 credits; inputs and outputs auto-delete in 24h.
+- **Free local soft/hardsub pre-check (`inspect_video`)**: detects soft subtitle tracks via local `ffprobe`/`ffmpeg` and returns a zero-loss `ffmpeg` strip command so you spend **$0** when AI isn't needed.
+- **Free 0–1000 coordinate grid frame extraction (`extract_grid_frames`)**: overlays a 10×10 coordinate grid directly onto extracted keyframes so multimodal agents read exact `[x1, y1, x2, y2]` box coordinates instead of guessing.
+- **Fast, affordable cloud cleanup (`clean_video`)**: ~85s median turnaround for ≤30s clips, **up to 300s / 500 MB** per run, up to **1080p MP4** with original audio & aspect ratio, from **$0.023/sec** one-time packs (down to **$0.0037/sec** on plans).
+- **Moving-target tracking (`auto_tracking`)**: follow jumping TikTok/channel watermarks or moving objects from any anchor frame (`timeMaskMs`, 2 credits/sec).
+- **Zero-risk billing & privacy**: failed jobs automatically charge 0 credits; inputs and outputs auto-delete in 24h.
 
 ## Requirements
 
 - **Node.js 20+** (zero npm runtime dependencies).
-- **`ffmpeg`** on `PATH` for local inspection and grid frame extraction (`ffprobe` is used when available and automatically falls back to `ffmpeg` if missing).
+- **`ffmpeg`** on `PATH` for local inspection and grid frame extraction (`ffprobe` is used when available and automatically falls back to `ffmpeg`).
 
 ## Quick Setup
 
-1. Sign in at [cleanvideotext.com/history](https://cleanvideotext.com/history) (any paid pack from $6.90 unlocks API & MCP access) and create an API key (`cvt_live_...`).
-2. Add to your MCP config (`.mcp.json`, `~/.cursor/mcp.json`, or Claude Desktop config):
+1. *(Optional for cloud tools)* Sign in at [cleanvideotext.com/history](https://cleanvideotext.com/history) (any paid pack from $6.90 unlocks API & MCP access) and create an API key (`cvt_live_...`). Local `inspect_video`, `extract_grid_frames`, and offline `estimate_cost` work without an API key.
+2. Add the MCP server to your client:
 
+### Claude Code
+```bash
+claude mcp add cleanvideotext -- npx -y github:Nuco1231231321/cleanvideotext-mcp
+```
+
+### Claude Desktop / Cursor / Windsurf (`.mcp.json` or `~/.cursor/mcp.json`)
 ```json
 {
   "mcpServers": {
     "cleanvideotext": {
       "command": "npx",
-      "args": ["-y", "cleanvideotext-mcp"],
+      "args": ["-y", "github:Nuco1231231321/cleanvideotext-mcp"],
       "env": {
         "CLEANVIDEOTEXT_API_KEY": "cvt_live_your_key_here"
       }
     }
   }
 }
+```
+
+### Docker (stdio with bundled FFmpeg)
+```bash
+docker build -t cleanvideotext-mcp .
+docker run -i --rm -e CLEANVIDEOTEXT_API_KEY="cvt_live_your_key_here" cleanvideotext-mcp
 ```
 
 ## Tools
@@ -49,16 +65,17 @@ Official zero-dependency **Model Context Protocol (MCP)** server for [CleanVideo
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `CLEANVIDEOTEXT_API_KEY` | For cloud tools | *(none)* | Bearer API key (`cvt_live_...`) created at `/history` (local `inspect_video`, `extract_grid_frames`, and offline `estimate_cost` work without a key) |
+| `CLEANVIDEOTEXT_API_KEY` | For cloud tools | *(none)* | Bearer API key (`cvt_live_...`) created at `/history` |
 | `CLEANVIDEOTEXT_API_URL` | No | `https://cleanvideotext.com` | Override base URL for custom/staging endpoints |
 
 ## Moving-Target Tracking & Async Batch Notes
 
-- **Segment-relative `timeMaskMs`**: `extract_grid_frames` reports `timeMaskMs` relative to `0s` of the source file. If you call `clean_video` with `startSeconds > 0` and `trackMode: "auto_tracking"`, pass `Math.max(0, Math.round((timestampSeconds - startSeconds) * 1000))` so the anchor timestamp aligns with the trimmed segment.
-- **Async batch fan-out (`wait: false`)**: pass `wait: false` to `clean_video` to get `{ id, status: "queued" }` immediately without blocking, then poll each job via `get_job_status` with `outputPath` to download finished 1080p MP4s.
+- **Segment-relative `timeMaskMs`**: `extract_grid_frames` reports `timeMaskMs` relative to `0s` of the source file. When calling `clean_video` with `startSeconds > 0` and `trackMode: "auto_tracking"`, pass `Math.max(0, Math.round((timestampSeconds - startSeconds) * 1000))` so the anchor frame aligns with the trimmed segment.
+- **Async batch fan-out (`wait: false`)**: pass `wait: false` to `clean_video` to receive `{ id, status: "queued" }` immediately, then poll via `get_job_status` with `outputPath` to download finished 1080p MP4s.
 
-## Documentation
+## Documentation & Links
 
 - MCP Guide: https://cleanvideotext.com/mcp
 - Public REST API Docs: https://cleanvideotext.com/api-docs
+- Online Video Text & Subtitle Remover: https://cleanvideotext.com/remove-subtitles-from-video
 - License: MIT
