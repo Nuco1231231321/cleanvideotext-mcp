@@ -73,6 +73,12 @@ docker run -i --rm -e CLEANVIDEOTEXT_API_KEY="cvt_live_your_key_here" cleanvideo
 - **Segment-relative `timeMaskMs`**: `extract_grid_frames` reports `timeMaskMs` relative to `0s` of the source file. When calling `clean_video` with `startSeconds > 0` and `trackMode: "auto_tracking"`, pass `Math.max(0, Math.round((timestampSeconds - startSeconds) * 1000))` so the anchor frame aligns with the trimmed segment.
 - **Async batch fan-out (`wait: false`)**: pass `wait: false` to `clean_video` to receive `{ id, status: "queued" }` immediately, then poll via `get_job_status` with `outputPath` to download finished 1080p MP4s.
 
+## MCP Registry & Inspector
+
+[![Nuco1231231321/cleanvideotext-mcp MCP server](https://glama.ai/mcp/servers/Nuco1231231321/cleanvideotext-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Nuco1231231321/cleanvideotext-mcp)
+
+Browse `cleanvideotext-mcp` tools, check its quality score on [Glama](https://glama.ai/mcp/servers/Nuco1231231321/cleanvideotext-mcp), or test the server online using [MCP Inspector](https://glama.ai/mcp/inspector).
+
 ## Documentation & Links
 
 - MCP Guide: https://cleanvideotext.com/mcp
