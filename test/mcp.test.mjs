@@ -1,17 +1,33 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { copyFile, mkdtemp, rm, stat } from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { downloadFile } from '../src/api-client.mjs';
 import { calculateCredits, TOOL_DEFINITIONS } from '../src/tools.mjs';
 import { handleJsonRpcMessage } from '../src/server.mjs';
 
+const execFileAsync = promisify(execFile);
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BIN = path.join(PKG_ROOT, 'bin/cleanvideotext-mcp.mjs');
+
+async function createSampleMp4(dir) {
+  const out = path.join(dir, 'sample.mp4');
+  await execFileAsync('ffmpeg', [
+    '-y',
+    '-f', 'lavfi',
+    '-i', 'testsrc=duration=1.5:size=320x180:rate=15',
+    '-c:v', 'libx264',
+    '-pix_fmt', 'yuv420p',
+    '-movflags', '+faststart',
+    out,
+  ]);
+  return out;
+}
 
 test('calculateCredits enforces 5s floor, 1 cr/s standard, and 2 cr/s auto_tracking', () => {
   assert.equal(calculateCredits(3, 'subtitles', 'no_tracking'), 5);
@@ -83,38 +99,42 @@ test('get_balance tool authenticates via Bearer API key against REST API', async
 });
 
 test('inspect_video and extract_grid_frames work on a real sample MP4 even without ffprobe', async () => {
-  const sampleMp4 = path.resolve(PKG_ROOT, '../../public/media/cases/wm-corner-before.mp4');
-  const inspectResp = await handleJsonRpcMessage({
-    jsonrpc: '2.0',
-    id: 10,
-    method: 'tools/call',
-    params: { name: 'inspect_video', arguments: { videoPath: sampleMp4 } },
-  });
-  assert.notEqual(inspectResp.result.isError, true, inspectResp.result.content[0]?.text);
-  const info = JSON.parse(inspectResp.result.content[0].text);
-  assert.ok(info.width > 0 && info.height > 0, 'video dimensions must be detected');
-  assert.ok(info.durationSeconds > 0, 'video duration must be detected');
-  assert.equal(info.hasSoftSubtitles, false);
-  assert.equal(info.recommendedAction, 'use_cleanvideotext_ai');
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'cvt-mcp-sample-'));
+  try {
+    const sampleMp4 = await createSampleMp4(tmpDir);
+    const inspectResp = await handleJsonRpcMessage({
+      jsonrpc: '2.0',
+      id: 10,
+      method: 'tools/call',
+      params: { name: 'inspect_video', arguments: { videoPath: sampleMp4 } },
+    });
+    assert.notEqual(inspectResp.result.isError, true, inspectResp.result.content[0]?.text);
+    const info = JSON.parse(inspectResp.result.content[0].text);
+    assert.ok(info.width > 0 && info.height > 0, 'video dimensions must be detected');
+    assert.ok(info.durationSeconds > 0, 'video duration must be detected');
+    assert.equal(info.hasSoftSubtitles, false);
+    assert.equal(info.recommendedAction, 'use_cleanvideotext_ai');
 
-  const gridResp = await handleJsonRpcMessage({
-    jsonrpc: '2.0',
-    id: 11,
-    method: 'tools/call',
-    params: { name: 'extract_grid_frames', arguments: { videoPath: sampleMp4, timestamps: [0.5], maxWidth: 480 } },
-  });
-  assert.notEqual(gridResp.result.isError, true, gridResp.result.content[0]?.text);
-  assert.equal(gridResp.result.content.length, 2);
-  assert.equal(gridResp.result.content[1].type, 'image');
-  assert.equal(gridResp.result.content[1].mimeType, 'image/png');
-  const pngBytes = Buffer.from(gridResp.result.content[1].data, 'base64');
-  assert.deepEqual([...pngBytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
-  const gridMeta = JSON.parse(gridResp.result.content[0].text);
-  assert.match(gridMeta.timeMaskNote, /startSeconds/);
+    const gridResp = await handleJsonRpcMessage({
+      jsonrpc: '2.0',
+      id: 11,
+      method: 'tools/call',
+      params: { name: 'extract_grid_frames', arguments: { videoPath: sampleMp4, timestamps: [0.5], maxWidth: 480 } },
+    });
+    assert.notEqual(gridResp.result.isError, true, gridResp.result.content[0]?.text);
+    assert.equal(gridResp.result.content.length, 2);
+    assert.equal(gridResp.result.content[1].type, 'image');
+    assert.equal(gridResp.result.content[1].mimeType, 'image/png');
+    const pngBytes = Buffer.from(gridResp.result.content[1].data, 'base64');
+    assert.deepEqual([...pngBytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    const gridMeta = JSON.parse(gridResp.result.content[0].text);
+    assert.match(gridMeta.timeMaskNote, /startSeconds/);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
 });
 
 test('clean_video rejects missing area boxes and unsupported .mkv container locally BEFORE touching network', async () => {
-  const sampleMp4 = path.resolve(PKG_ROOT, '../../public/media/cases/wm-corner-before.mp4');
   let networkCalls = 0;
   const server = http.createServer((_req, res) => {
     networkCalls += 1;
@@ -129,6 +149,7 @@ test('clean_video rejects missing area boxes and unsupported .mkv container loca
   };
   const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'cvt-mcp-test-'));
   try {
+    const sampleMp4 = await createSampleMp4(tmpDir);
     // 1. area mode without boxes -> rejected before upload
     const noBoxResp = await handleJsonRpcMessage(
       {
