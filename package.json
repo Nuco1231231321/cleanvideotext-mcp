@@ -1,0 +1,42 @@
+{
+  "name": "cleanvideotext-mcp",
+  "version": "0.1.0",
+  "description": "Official CleanVideoText MCP server for Claude Code, Cursor, and AI agents: free local soft/hardsub detection, 0-1000 coordinate grid frame extraction, and fast cloud AI video text, subtitle, logo, and moving-watermark removal.",
+  "type": "module",
+  "license": "MIT",
+  "author": "CleanVideoText <support@cleanvideotext.com> (https://cleanvideotext.com)",
+  "homepage": "https://cleanvideotext.com/mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nuco1231231321/cleanvideotext-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Nuco1231231321/cleanvideotext-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "video-text-remover",
+    "subtitle-remover",
+    "hardcoded-subtitles",
+    "watermark-remover",
+    "claude-code",
+    "cursor",
+    "ffmpeg"
+  ],
+  "bin": {
+    "cleanvideotext-mcp": "./bin/cleanvideotext-mcp.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}
