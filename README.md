@@ -4,6 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/Nuco1231231321/cleanvideotext-mcp/blob/main/LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org/)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-nuco1231231321-cleanvideotext-mcp-5224caf6/badge.svg)](https://www.tensorblock.co/mcp/servers/github-nuco1231231321-cleanvideotext-mcp-5224caf6)
+
 Official zero-dependency **Model Context Protocol (MCP)** server for [CleanVideoText](https://cleanvideotext.com/mcp) — built for **Claude Code**, **Claude Desktop**, **Cursor**, **Windsurf**, **VS Code**, and autonomous video workflows.
 
 ## Why cleanvideotext-mcp?
